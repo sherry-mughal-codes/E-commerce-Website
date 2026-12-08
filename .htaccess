@@ -1,0 +1,8 @@
+Options -Indexes
+RewriteEngine On
+
+RewriteRule ^products/([a-z0-9-]+)/?$ product.php?slug=$1 [L,QSA,NC]
+RewriteRule ^categories/([a-z0-9-]+)/?$ category.php?slug=$1 [L,QSA,NC]
+RewriteRule ^sitemap\.xml$ sitemap.php [L,NC]
+RewriteRule ^robots\.txt$ robots.php [L,NC]
+RewriteRule ^api/(.+?)/?$ api/$1/index.php [END,QSA,NC]
