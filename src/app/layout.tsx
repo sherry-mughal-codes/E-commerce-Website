@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><head><meta name="store-api-base" content={process.env.NEXT_PUBLIC_API_BASE_URL || "/api"} /></head><body><StoreSettingsProvider>{children}</StoreSettingsProvider><Script src="/analytics-consent.js" strategy="afterInteractive" /></body></html>;
+  return <html lang="en"><head><meta name="store-api-base" content={process.env.NEXT_PUBLIC_API_BASE_URL || "/api"} /><script dangerouslySetInnerHTML={{ __html: `(function(){try{var u=localStorage.getItem("store-logo-url-cache");var l=document.createElement("link");l.rel="icon";l.href=u||"/icon.svg";document.head.appendChild(l);}catch(e){}})();` }} /></head><body><StoreSettingsProvider>{children}</StoreSettingsProvider><Script src="/analytics-consent.js" strategy="afterInteractive" /></body></html>;
 }

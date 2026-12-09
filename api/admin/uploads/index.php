@@ -9,7 +9,7 @@ try {
     if (!rateLimit('admin-upload:' . $adminId, 40, 3600)) respond(['error' => 'Upload limit reached. Try again later.'], 429);
     $file = $_FILES['image'] ?? null;
     $kind = (string)($_POST['kind'] ?? 'products');
-    if (!in_array($kind, ['products', 'banners', 'categories'], true)) respond(['error' => 'Choose a valid image type.'], 422);
+    if (!in_array($kind, ['products', 'banners', 'categories', 'branding'], true)) respond(['error' => 'Choose a valid image type.'], 422);
     if (!$file || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) respond(['error' => 'Choose an image file to upload.'], 422);
     if ((int)$file['size'] < 1 || (int)$file['size'] > 8 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) respond(['error' => 'Images must be smaller than 8 MB.'], 413);
     $finfo = new finfo(FILEINFO_MIME_TYPE);

@@ -7,11 +7,12 @@ try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
         $stmt = db()->query(
             "SELECT p.id, p.name, p.brand, p.slug, p.sku, p.description, p.price, p.compare_at_price,
-                    p.stock_quantity, p.reserved_quantity, p.image_url, p.is_active, p.category_id, c.name AS category_name
+                    p.stock_quantity, p.reserved_quantity, p.image_url, p.gallery_images, p.specifications, p.is_active, p.category_id, c.name AS category_name
              FROM products p INNER JOIN categories c ON c.id = p.category_id
              ORDER BY p.updated_at DESC LIMIT 200"
         );
-        respond(['data' => $stmt->fetchAll()]);
+        $rows = array_map('decodeProductRow', $stmt->fetchAll());
+        respond(['data' => $rows]);
     }
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         header('Allow: GET, POST');
@@ -48,6 +49,16 @@ try {
     $compareAt = ($input['compare_at_price'] ?? '') === '' ? null : filter_var($input['compare_at_price'], FILTER_VALIDATE_FLOAT);
     $stock = filter_var($input['stock_quantity'] ?? null, FILTER_VALIDATE_INT);
     $image = trim((string)($input['image_url'] ?? ''));
+    $gallery = normalizeGalleryImages($input['gallery_images'] ?? []);
+    $specs = normalizeSpecifications($input['specifications'] ?? []);
+    if ($gallery === null) {
+        respond(['error' => 'One or more gallery image URLs are invalid.'], 422);
+    }
+    if ($image === '' && count($gallery) > 0) {
+        $image = $gallery[0];
+    } elseif ($image !== '' && !in_array($image, $gallery, true)) {
+        array_unshift($gallery, $image);
+    }
     if (strlen($name) < 2 || strlen($name) > 180 || strlen($brand) > 120 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || !$categoryId || $price === false || $price < 0 || $stock === false || $stock < 0 || ($compareAt !== null && ($compareAt === false || $compareAt < 0)) || strlen($sku) > 80 || strlen($description) > 5000 || strlen($image) > 2048 || !validImageReference($image)) {
         respond(['error' => 'Check the product name, category, slug, price, stock, and image URL.'], 422);
     }
@@ -55,10 +66,12 @@ try {
     $category->execute([$categoryId]);
     if (!$category->fetchColumn()) respond(['error' => 'Choose an active category.'], 422);
     $stmt = db()->prepare(
-        'INSERT INTO products (category_id, brand, name, slug, sku, description, price, compare_at_price, stock_quantity, image_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO products (category_id, brand, name, slug, sku, description, price, compare_at_price, stock_quantity, image_url, gallery_images, specifications)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
-    $stmt->execute([$categoryId, $brand ?: null, $name, $slug, $sku ?: null, $description ?: null, $price, $compareAt, $stock, $image ?: null]);
+    $galleryJson = json_encode($gallery, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $specsJson = json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $stmt->execute([$categoryId, $brand ?: null, $name, $slug, $sku ?: null, $description ?: null, $price, $compareAt, $stock, $image ?: null, $galleryJson, $specsJson]);
     $productId = (int)db()->lastInsertId();
     $audit = db()->prepare('INSERT INTO admin_audit_log (admin_id, action, entity_type, entity_id) VALUES (?, ?, ?, ?)');
     $audit->execute([$adminId, 'product.created', 'product', $productId]);

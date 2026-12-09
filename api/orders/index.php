@@ -28,7 +28,7 @@ try {
     $pdo = db();
     releaseExpiredReservations($pdo);
     $pdo->beginTransaction();
-    $account = $pdo->prepare('SELECT id, label, provider, account_title, account_number, instructions, whatsapp_number FROM payment_accounts WHERE id=? AND is_active=1 FOR UPDATE');
+    $account = $pdo->prepare('SELECT id, label, provider, payment_type, advance_percentage, account_title, account_name, account_number, instructions, whatsapp_number FROM payment_accounts WHERE id=? AND is_active=1 FOR UPDATE');
     $account->execute([$accountId]);
     $paymentAccount = $account->fetch();
     if (!$paymentAccount) { $pdo->rollBack(); respond(['error' => 'Choose an available payment account.'], 422); }
@@ -55,20 +55,51 @@ try {
         $subtotalCents += (int)round((float)$product['price'] * 100) * $quantity;
         $orderItems[] = ['id' => (int)$product['id'], 'name' => $product['name'], 'sku' => $product['sku'], 'price' => $product['price'], 'quantity' => $quantity];
     }
-    $shippingCents = (int)round((float)storeSetting('shipping_fee', '0') * 100);
+    $defaultShipping = (float)storeSetting('shipping_fee', '0');
+    $provinceFeesRaw = json_decode(storeSetting('province_shipping_fees', '{}'), true);
+    $regionKey = strtolower(trim((string)($address['region'] ?? '')));
+    $regionAliases = [
+        'khyber pakhtunkhwa' => ['khyber pakhtunkhwa', 'kpk'],
+        'azad jammu and kashmir' => ['azad jammu and kashmir', 'ajk', 'azad kashmir'],
+        'gilgit-baltistan' => ['gilgit-baltistan', 'gilgit baltistan', 'gb'],
+        'islamabad capital territory' => ['islamabad capital territory', 'islamabad', 'ict'],
+    ];
+    $effectiveShipping = $defaultShipping;
+    if (is_array($provinceFeesRaw) && $regionKey !== '') {
+        $normalizedMap = [];
+        foreach ($provinceFeesRaw as $k => $v) {
+            $normalizedMap[strtolower(trim((string)$k))] = (float)$v;
+        }
+        $candidates = $regionAliases[$regionKey] ?? [$regionKey];
+        foreach ($candidates as $candidate) {
+            if (array_key_exists($candidate, $normalizedMap)) {
+                $effectiveShipping = $normalizedMap[$candidate];
+                break;
+            }
+        }
+    }
+    $shippingCents = (int)round($effectiveShipping * 100);
     $totalCents = $subtotalCents + $shippingCents;
+    $paymentType = (string)($paymentAccount['payment_type'] ?? 'advance');
+    $advancePercentage = $paymentType === 'cod' ? 0.0 : ($paymentType === 'online' ? 100.0 : (float)($paymentAccount['advance_percentage'] ?? 100));
+    $advanceCents = $paymentType === 'cod' ? 0 : (int)round($totalCents * ($advancePercentage / 100));
+    $remainingCents = max(0, $totalCents - $advanceCents);
     $subtotal = number_format($subtotalCents / 100, 2, '.', '');
     $shipping = number_format($shippingCents / 100, 2, '.', '');
     $total = number_format($totalCents / 100, 2, '.', '');
+    $advanceAmount = number_format($advanceCents / 100, 2, '.', '');
+    $remainingAmount = number_format($remainingCents / 100, 2, '.', '');
+    $advancePctFormatted = number_format($advancePercentage, 2, '.', '');
     $number = 'WT' . gmdate('ymd') . strtoupper(bin2hex(random_bytes(4)));
     $addressJson = json_encode($address, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     startSecureSession();
     $customerId = filter_var($_SESSION['customer_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
     $order = $pdo->prepare(
         "INSERT INTO orders (order_number, customer_id, customer_name, customer_email, customer_phone, shipping_address,
-          subtotal, shipping_amount, total, payment_account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          subtotal, shipping_amount, total, payment_account_id, payment_type, advance_percentage, advance_amount, remaining_amount)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
-    $order->execute([$number, $customerId, $name, $email, $phone, $addressJson, $subtotal, $shipping, $total, $accountId]);
+    $order->execute([$number, $customerId, $name, $email, $phone, $addressJson, $subtotal, $shipping, $total, $accountId, $paymentType, $advancePctFormatted, $advanceAmount, $remainingAmount]);
     $orderId = (int)$pdo->lastInsertId();
     $insertItem = $pdo->prepare('INSERT INTO order_items (order_id, product_id, product_name, product_sku, unit_price, quantity) VALUES (?, ?, ?, ?, ?, ?)');
     $reserve = $pdo->prepare('UPDATE products SET reserved_quantity=reserved_quantity+? WHERE id=?');
@@ -77,7 +108,18 @@ try {
         $reserve->execute([$item['quantity'], $item['id']]);
     }
     $pdo->commit();
-    respond(['data' => ['order_number' => $number, 'subtotal' => $subtotal, 'shipping' => $shipping, 'total' => $total, 'currency' => storeSetting('currency', 'PKR'), 'payment_account' => $paymentAccount] ], 201);
+    respond(['data' => [
+        'order_number' => $number,
+        'subtotal' => $subtotal,
+        'shipping' => $shipping,
+        'total' => $total,
+        'payment_type' => $paymentType,
+        'advance_percentage' => $advancePctFormatted,
+        'advance_amount' => $advanceAmount,
+        'remaining_amount' => $remainingAmount,
+        'currency' => storeSetting('currency', 'PKR'),
+        'payment_account' => $paymentAccount,
+    ]], 201);
 } catch (Throwable $error) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     error_log($error->getMessage());

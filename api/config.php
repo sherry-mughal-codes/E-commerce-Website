@@ -107,7 +107,7 @@ function storeSetting(string $key, string $default = ''): string
 function validImageReference(string $url): bool
 {
     if ($url === '') return true;
-    if (preg_match('#^/uploads/(products|banners|categories)/[a-f0-9]{40}\.(jpg|png|webp)$#i', $url)) return true;
+    if (preg_match('#^/uploads/(products|banners|categories|branding)/[a-f0-9]{40}\.(jpg|png|webp)$#i', $url)) return true;
     $parts = parse_url($url);
     return is_array($parts) && in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
         && !empty($parts['host']) && filter_var($url, FILTER_VALIDATE_URL) !== false;
@@ -116,6 +116,58 @@ function validImageReference(string $url): bool
 function textExcerpt(string $text, int $start, int $length): string
 {
     return function_exists('mb_substr') ? mb_substr($text, $start, $length, 'UTF-8') : substr($text, $start, $length);
+}
+
+function normalizeGalleryImages(mixed $raw): ?array
+{
+    if (!is_array($raw)) return [];
+    $clean = [];
+    foreach ($raw as $item) {
+        $url = trim((string)$item);
+        if ($url === '') continue;
+        if (strlen($url) > 2048 || !validImageReference($url)) return null;
+        if (!in_array($url, $clean, true)) $clean[] = $url;
+        if (count($clean) >= 20) break;
+    }
+    return $clean;
+}
+
+function normalizeSpecifications(mixed $raw): array
+{
+    if (!is_array($raw)) return [];
+    $clean = [];
+    foreach ($raw as $item) {
+        if (!is_array($item)) continue;
+        $label = trim((string)($item['label'] ?? ''));
+        $value = trim((string)($item['value'] ?? ''));
+        if ($label === '' || $value === '') continue;
+        $clean[] = [
+            'label' => textExcerpt($label, 0, 80),
+            'value' => textExcerpt($value, 0, 240),
+        ];
+        if (count($clean) >= 25) break;
+    }
+    return $clean;
+}
+
+function decodeProductRow(array $row): array
+{
+    $gallery = [];
+    if (!empty($row['gallery_images'])) {
+        $decoded = json_decode((string)$row['gallery_images'], true);
+        if (is_array($decoded)) $gallery = array_values(array_filter(array_map('strval', $decoded)));
+    }
+    if (!empty($row['image_url']) && !in_array($row['image_url'], $gallery, true)) {
+        array_unshift($gallery, (string)$row['image_url']);
+    }
+    $specs = [];
+    if (!empty($row['specifications'])) {
+        $decoded = json_decode((string)$row['specifications'], true);
+        if (is_array($decoded)) $specs = $decoded;
+    }
+    $row['gallery_images'] = $gallery;
+    $row['specifications'] = $specs;
+    return $row;
 }
 
 function releaseExpiredReservations(PDO $pdo): void

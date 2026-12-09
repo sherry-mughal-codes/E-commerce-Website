@@ -28,6 +28,7 @@ INSERT INTO site_settings (setting_key, setting_value) VALUES
   ('currency', 'PKR'),
   ('shipping_fee', '0.00'),
   ('announcement', 'A considered collection, chosen for everyday.'),
+  ('contact_whatsapp', '03056064849'),
   ('ga_measurement_id', '')
 ON DUPLICATE KEY UPDATE setting_key = VALUES(setting_key);
 
@@ -67,6 +68,8 @@ CREATE TABLE IF NOT EXISTS products (
   stock_quantity INT UNSIGNED NOT NULL DEFAULT 0,
   reserved_quantity INT UNSIGNED NOT NULL DEFAULT 0,
   image_url VARCHAR(2048) NULL,
+  gallery_images JSON NULL,
+  specifications JSON NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -97,7 +100,10 @@ CREATE TABLE IF NOT EXISTS payment_accounts (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   label VARCHAR(120) NOT NULL,
   provider VARCHAR(100) NOT NULL,
+  payment_type VARCHAR(20) NOT NULL DEFAULT 'advance',
+  advance_percentage DECIMAL(5,2) NOT NULL DEFAULT 100.00,
   account_title VARCHAR(160) NOT NULL,
+  account_name VARCHAR(160) NULL,
   account_number VARCHAR(120) NOT NULL,
   instructions TEXT NULL,
   whatsapp_number VARCHAR(40) NULL,
@@ -120,6 +126,10 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
   total DECIMAL(12,2) NOT NULL,
   payment_account_id BIGINT UNSIGNED NULL,
+  payment_type VARCHAR(20) NOT NULL DEFAULT 'advance',
+  advance_percentage DECIMAL(5,2) NOT NULL DEFAULT 100.00,
+  advance_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  remaining_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   payment_status ENUM('awaiting_proof','proof_submitted','confirmed','rejected','refunded') NOT NULL DEFAULT 'awaiting_proof',
   order_status ENUM('pending','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
   payment_proof_url VARCHAR(2048) NULL,

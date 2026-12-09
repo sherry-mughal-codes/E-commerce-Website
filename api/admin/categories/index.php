@@ -31,13 +31,14 @@ try {
     $name = trim((string)($input['name'] ?? ''));
     $slug = strtolower(trim((string)($input['slug'] ?? '')));
     $description = trim((string)($input['description'] ?? ''));
-    if (strlen($name) < 2 || strlen($name) > 120 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || strlen($description) > 3000) {
-        respond(['error' => 'Enter a category name and a valid URL slug.'], 422);
+    $imageUrl = trim((string)($input['image_url'] ?? ''));
+    if (strlen($name) < 2 || strlen($name) > 120 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || strlen($description) > 3000 || strlen($imageUrl) > 2048 || !validImageReference($imageUrl)) {
+        respond(['error' => 'Enter a category name, valid URL slug, and valid image URL.'], 422);
     }
     $pdo = db();
     if ($action === 'update') {
-        $stmt = $pdo->prepare('UPDATE categories SET name=?, slug=?, description=? WHERE id=?');
-        $stmt->execute([$name, $slug, $description ?: null, $id]);
+        $stmt = $pdo->prepare('UPDATE categories SET name=?, slug=?, description=?, image_url=? WHERE id=?');
+        $stmt->execute([$name, $slug, $description ?: null, $imageUrl ?: null, $id]);
         if (!$stmt->rowCount()) {
             $exists = $pdo->prepare('SELECT id FROM categories WHERE id=?');
             $exists->execute([$id]);
@@ -45,8 +46,8 @@ try {
         }
         $auditAction = 'category.updated';
     } else {
-        $stmt = $pdo->prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)');
-        $stmt->execute([$name, $slug, $description ?: null]);
+        $stmt = $pdo->prepare('INSERT INTO categories (name, slug, description, image_url) VALUES (?, ?, ?, ?)');
+        $stmt->execute([$name, $slug, $description ?: null, $imageUrl ?: null]);
         $id = (int)$pdo->lastInsertId();
         $auditAction = 'category.created';
     }

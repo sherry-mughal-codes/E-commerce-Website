@@ -1,65 +1,724 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { StoreName } from "@/components/store-settings";
+import { StorefrontFooter, StorefrontHeader } from "@/components/storefront-chrome";
 import { apiUrl } from "@/lib/api";
 import { addToCart, readCart } from "@/lib/cart";
 import { clearWishlist, readWishlist, toggleWishlist } from "@/lib/wishlist";
 
-type Product = { id: number; name: string; brand: string | null; slug: string; price: string; compare_at_price: string | null; stock_quantity: number; image_url: string | null; category_name: string; category_slug: string };
+type Product = {
+  id: number;
+  name: string;
+  brand: string | null;
+  slug: string;
+  price: string;
+  compare_at_price: string | null;
+  stock_quantity: number;
+  image_url: string | null;
+  category_name: string;
+  category_slug: string;
+};
 type Category = { id: number; name: string; slug: string; image_url: string | null; product_count: number };
-type Banner = { id: number; eyebrow: string | null; title: string; body: string | null; image_url: string | null; button_label: string | null; button_url: string | null };
+type Banner = {
+  id: number;
+  eyebrow: string | null;
+  title: string;
+  body: string | null;
+  image_url: string | null;
+  button_label: string | null;
+  button_url: string | null;
+};
 type AdminSession = { username: string };
 type CustomerSession = { name?: string; email?: string };
 type SocialLinks = { social_tiktok: string; social_facebook: string; social_instagram: string };
 
-function money(value: string | number) { return `PKR ${Number(value).toLocaleString("en-PK")}`; }
-function SocialIcon({ network }: { network: "tiktok" | "facebook" | "instagram" }) { return <svg viewBox="0 0 24 24" aria-hidden="true">{network === "tiktok" ? <path d="M19.7 7.2a6.6 6.6 0 0 1-4.1-1.5v8.1a5.7 5.7 0 1 1-5-5.7v3.1a2.7 2.7 0 1 0 2 2.6V2.5h3a3.7 3.7 0 0 0 4.1 3.7z" /> : network === "facebook" ? <path d="M13.7 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6a20 20 0 0 0-2.4-.1c-2.4 0-4.1 1.5-4.1 4.2v2.2H7.8V13h2.7v8z" /> : <><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx="17.5" cy="6.5" r="1.2" /></>}</svg>; }
-function WatchMark() { return <svg className="watch-mark" viewBox="0 0 100 140" aria-hidden="true"><rect x="36" y="0" width="28" height="140" rx="12" fill="#3d3934"/><rect x="17" y="31" width="66" height="78" rx="25" fill="#b88b51"/><circle cx="50" cy="70" r="29" fill="#f5eee2" stroke="#756044" strokeWidth="3"/><circle cx="50" cy="70" r="2.5" fill="#302b24"/><path d="M50 70V49M50 70l17 10" stroke="#302b24" strokeWidth="3" strokeLinecap="round"/><path d="M50 44v4M50 92v4M24 70h4M72 70h4" stroke="#9d7a45" strokeWidth="2"/></svg>; }
+function money(value: string | number) {
+  return `PKR ${Number(value).toLocaleString("en-PK")}`;
+}
+
+function WatchMark() {
+  return (
+    <svg className="watch-mark" viewBox="0 0 100 140" aria-hidden="true">
+      <rect x="36" y="0" width="28" height="140" rx="12" fill="#3d3934" />
+      <rect x="17" y="31" width="66" height="78" rx="25" fill="#b88b51" />
+      <circle cx="50" cy="70" r="29" fill="#f5eee2" stroke="#756044" strokeWidth="3" />
+      <circle cx="50" cy="70" r="2.5" fill="#302b24" />
+      <path d="M50 70V49M50 70l17 10" stroke="#302b24" strokeWidth="3" strokeLinecap="round" />
+      <path d="M50 44v4M50 92v4M24 70h4M72 70h4" stroke="#9d7a45" strokeWidth="2" />
+    </svg>
+  );
+}
 
 export default function HomePage() {
-  const [products, setProducts] = useState<Product[]>([]); const [bestSellers, setBestSellers] = useState<Product[]>([]); const [categories, setCategories] = useState<Category[]>([]); const [banners, setBanners] = useState<Banner[]>([]);
-  const [activeBannerIndex, setActiveBannerIndex] = useState(0); const [wishlistIds, setWishlistIds] = useState<number[]>([]); const [bestSellerPage, setBestSellerPage] = useState(0); const [collectionPage, setCollectionPage] = useState(0);
-  const [admin, setAdmin] = useState<AdminSession | null>(null); const [customer, setCustomer] = useState<CustomerSession | null>(null); const [menuOpen, setMenuOpen] = useState(false); const [cartCount, setCartCount] = useState(0); const [toast, setToast] = useState(""); const [signupOpen, setSignupOpen] = useState(false); const [signupName, setSignupName] = useState(""); const [signupEmail, setSignupEmail] = useState(""); const [signupPassword, setSignupPassword] = useState(""); const [showPassword, setShowPassword] = useState(false); const [signupError, setSignupError] = useState(""); const [signupBusy, setSignupBusy] = useState(false); const [announcement, setAnnouncement] = useState(""); const [socialLinks, setSocialLinks] = useState<SocialLinks>({ social_tiktok: "", social_facebook: "", social_instagram: "" }); const [storyTitle, setStoryTitle] = useState("Made to be worn.\nChosen to be kept."); const [storyBody, setStoryBody] = useState("Good design earns its place in your everyday. We bring together timepieces with thoughtful details, lasting comfort, and a point of view."); const [searchTerm, setSearchTerm] = useState(""); const [sortBy, setSortBy] = useState("featured"); const [brandFilter, setBrandFilter] = useState("");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [bestSellers, setBestSellers] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [banners, setBanners] = useState<Banner[]>([]);
+  const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+  const [wishlistIds, setWishlistIds] = useState<number[]>([]);
+  const [bestSellerPage, setBestSellerPage] = useState(0);
+  const [collectionPage, setCollectionPage] = useState(0);
+  const [categoryPage, setCategoryPage] = useState(0);
+  const [admin, setAdmin] = useState<AdminSession | null>(null);
+  const [customer, setCustomer] = useState<CustomerSession | null>(null);
+  const [cartCount, setCartCount] = useState(0);
+  const [toast, setToast] = useState("");
+  const [signupOpen, setSignupOpen] = useState(false);
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [signupError, setSignupError] = useState("");
+  const [signupBusy, setSignupBusy] = useState(false);
+  const [socialLinks, setSocialLinks] = useState<SocialLinks>({
+    social_tiktok: "",
+    social_facebook: "",
+    social_instagram: "",
+  });
+  const [storyTitle, setStoryTitle] = useState("Made to be worn.\nChosen to be kept.");
+  const [storyBody, setStoryBody] = useState(
+    "Good design earns its place in your everyday. We bring together timepieces with thoughtful details, lasting comfort, and a point of view."
+  );
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("featured");
+  const [brandFilter, setBrandFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
 
-  const load = useCallback(async (path: string) => { const r = await fetch(apiUrl(path), { credentials: "include", cache: "no-store" }); const j = await r.json(); if (!r.ok) throw new Error(j.error || "Could not load store data."); return j.data; }, []);
+  const load = useCallback(async (path: string) => {
+    const r = await fetch(apiUrl(path), { credentials: "include", cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Could not load store data.");
+    return j.data;
+  }, []);
+
   useEffect(() => {
-    load("products").then(setProducts).catch(() => setProducts([])); load("products/best-sellers").then(setBestSellers).catch(() => setBestSellers([])); load("categories").then(setCategories).catch(() => setCategories([])); load("banners").then(setBanners).catch(() => setBanners([])); load("site-settings").then((settings) => { setAnnouncement(settings.announcement || "A considered collection, chosen for everyday."); setSocialLinks({ social_tiktok: settings.social_tiktok || "", social_facebook: settings.social_facebook || "", social_instagram: settings.social_instagram || "" }); setStoryTitle(settings.story_title || "Made to be worn.\nChosen to be kept."); setStoryBody(settings.story_body || "Good design earns its place in your everyday. We bring together timepieces with thoughtful details, lasting comfort, and a point of view."); }).catch(() => setAnnouncement("A considered collection, chosen for everyday."));
-    load("admin/auth/session").then(setAdmin).catch(() => setAdmin(null)); load("auth/customer/session").then((session) => { setCustomer(session); if (!session) clearWishlist(); setWishlistIds(session ? readWishlist() : []); }).catch(() => { setCustomer(null); clearWishlist(); setWishlistIds([]); }); setCartCount(readCart().reduce((n, item) => n + item.quantity, 0));
-    const sync = () => setCartCount(readCart().reduce((n, item) => n + item.quantity, 0)); window.addEventListener("store-cart-updated", sync); window.addEventListener("storage", sync); return () => { window.removeEventListener("store-cart-updated", sync); window.removeEventListener("storage", sync); };
-  }, [load]);
-  useEffect(() => { const syncWishlist = () => setWishlistIds(customer ? readWishlist() : []); window.addEventListener("store-wishlist-updated", syncWishlist); window.addEventListener("storage", syncWishlist); return () => { window.removeEventListener("store-wishlist-updated", syncWishlist); window.removeEventListener("storage", syncWishlist); }; }, [customer]);
-  useEffect(() => { if (banners.length < 2) { setActiveBannerIndex(0); return; } const timer = window.setInterval(() => setActiveBannerIndex((current) => (current + 1) % banners.length), 3000); return () => window.clearInterval(timer); }, [banners.length]);
-  useEffect(() => setBestSellerPage(0), [bestSellers.length]);
-  useEffect(() => setCollectionPage(0), [searchTerm, sortBy, brandFilter]);
-  useEffect(() => { const refreshInventory = () => { load("products").then(setProducts).catch(() => {}); load("products/best-sellers").then(setBestSellers).catch(() => {}); }; const timer = window.setInterval(refreshInventory, 5000); window.addEventListener("focus", refreshInventory); window.addEventListener("visibilitychange", refreshInventory); return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshInventory); window.removeEventListener("visibilitychange", refreshInventory); }; }, [load]);
-  useEffect(() => { if (!menuOpen) return; const old = document.body.style.overflow; document.body.style.overflow = "hidden"; const close = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); }; window.addEventListener("keydown", close); return () => { document.body.style.overflow = old; window.removeEventListener("keydown", close); }; }, [menuOpen]);
-  useEffect(() => { if (admin || customer || sessionStorage.getItem("store-signup-dismissed")) return; let timer: ReturnType<typeof setTimeout> | undefined; const onScroll = () => { if (window.scrollY > 380 && !timer) timer = setTimeout(() => setSignupOpen(true), 12000); }; window.addEventListener("scroll", onScroll, { passive: true }); return () => { window.removeEventListener("scroll", onScroll); if (timer) clearTimeout(timer); }; }, [admin, customer]);
-  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(""), 2600); return () => clearTimeout(id); }, [toast]);
-  const dismissSignup = () => { sessionStorage.setItem("store-signup-dismissed", "1"); setSignupOpen(false); };
-  async function register(event: FormEvent) { event.preventDefault(); setSignupError(""); setSignupBusy(true); try { if (!/^[^\s@]+@gmail\.com$/i.test(signupEmail.trim())) throw new Error("Please use a valid @gmail.com address."); const response = await fetch(apiUrl("auth/customer/register"), { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: signupName, email: signupEmail.trim(), password: signupPassword }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Could not create your account."); setCustomer(result.data); dismissSignup(); setToast("Your account is ready. Welcome in."); } catch (error) { setSignupError(error instanceof Error ? error.message : "Could not create your account."); } finally { setSignupBusy(false); } }
-  function addProduct(product: Product) { if (product.stock_quantity <= 0) { setToast("This watch is currently out of stock."); return; } addToCart(product.id); setCartCount(readCart().reduce((n, item) => n + item.quantity, 0)); setToast(`${product.name} added to your bag.`); }
-  async function saveWishlist(product: Product) { let signedIn = Boolean(customer); if (!signedIn) { try { const response = await fetch(apiUrl("auth/customer/session"), { credentials: "include" }); const result = await response.json(); if (result.data) { setCustomer(result.data); signedIn = true; } } catch {} } if (!signedIn) { window.location.assign("/account/login?next=%2Fwishlist"); return; } setWishlistIds(toggleWishlist(product.id)); }
-  const hero = banners[activeBannerIndex] || banners[0]; const brands = [...new Set(products.map((p) => p.brand?.trim()).filter((brand): brand is string => Boolean(brand)))].sort((a, b) => a.localeCompare(b));
-  const matchingProducts = products.filter((p) => (!searchTerm || `${p.name} ${p.brand || ""}`.toLowerCase().includes(searchTerm)) && (!brandFilter || p.brand === brandFilter));
-  const displayProducts = [...matchingProducts].sort((a, b) => sortBy === "price-low" ? Number(a.price) - Number(b.price) : sortBy === "price-high" ? Number(b.price) - Number(a.price) : sortBy === "brand" ? (a.brand || "").localeCompare(b.brand || "") || a.name.localeCompare(b.name) : 0).slice(0, 48);
-  const featured = bestSellers;
-  const featuredProducts = featured.slice(bestSellerPage * 4, bestSellerPage * 4 + 4);
-  const collectionProducts = displayProducts.slice(collectionPage * 4, collectionPage * 4 + 4);
-  const productCard = (product: Product) => <article className="product-card" key={product.id}><a className="product-link" href={`/products/${encodeURIComponent(product.slug)}`}><div className="product-visual">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" /> : <WatchMark />}<span className={product.stock_quantity > 0 ? "stock-in" : "stock-out"}>{product.stock_quantity > 0 ? "In stock" : "Out of stock"}</span></div><div className="product-meta"><span>{product.category_name || "Watches"}</span>{product.stock_quantity > 0 && product.stock_quantity <= 5 && <em>Low stock</em>}</div><h3>{product.name}</h3><div className="price-line"><strong>{money(product.price)}</strong>{product.compare_at_price && Number(product.compare_at_price) > Number(product.price) && <del>{money(product.compare_at_price)}</del>}</div></a><button className={`product-wishlist${wishlistIds.includes(product.id) ? " selected" : ""}`} aria-label={wishlistIds.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"} title={wishlistIds.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"} onClick={() => saveWishlist(product)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg></button><button className="add-button" disabled={product.stock_quantity <= 0} onClick={() => addProduct(product)}>{product.stock_quantity > 0 ? "ADD TO BAG" : "SOLD OUT"}<span>＋</span></button></article>;
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    const cat = params.get("category");
+    if (q) setSearchTerm(q.toLowerCase());
+    if (cat) setCategoryFilter(cat);
 
-  const announcementLines = (announcement || "A considered collection, chosen for everyday.").split(/\r?\n/).map((line) => line.trim()).filter(Boolean); const tickerItems = [...announcementLines, ...announcementLines];
-  return <main id="top"><div className="announcement" aria-label="Store announcements"><div className="announcement-track">{tickerItems.map((line, index) => <span key={`${index}-${line}`} aria-hidden={index >= announcementLines.length}>{line}</span>)}</div></div>
-    <header className="site-header"><a className="brand" href="/#top" title="Store home" aria-label="Store home"><span className="brand-symbol">◈</span><span><StoreName /></span></a><nav className="main-nav" aria-label="Main navigation"><a className="active" href="/#top" title="Go to the homepage">Home</a><a href="/#collection" title="Browse all watches">Shop</a><a href="/#categories" title="Browse watch categories">Categories</a><a href="/contact" title="Contact the store">Contact</a>{admin && <a href="/admin" title="Open store management">Manage store</a>}</nav><div className="header-actions"><label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="Search products" title="Search products by name or brand" placeholder="Search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value.trimStart().toLowerCase())} onKeyDown={(e) => { if (e.key === "Enter") document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" }); }} /></label><a className="icon-link account" title="Sign in or view your account" aria-label="Account" href="/account/login"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg></a><a className="icon-link wishlist" title="View your wishlist" aria-label={`Wishlist, ${wishlistIds.length} items`} href="/wishlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>{wishlistIds.length > 0 && <span>{wishlistIds.length}</span>}</a><a className="icon-link cart" title="Open your shopping bag" aria-label={`Shopping bag, ${cartCount} items`} href="/cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>{cartCount}</span></a><button className="mobile-menu" title="Open navigation menu" aria-label="Open menu" onClick={() => setMenuOpen(true)}>☰</button></div></header>
-    {menuOpen && <><button className="mobile-nav-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} /><nav className="mobile-drawer" aria-label="Mobile navigation"><button className="drawer-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>×</button><a className="drawer-brand" href="/#top" onClick={() => setMenuOpen(false)}><StoreName /></a><a href="/#collection" onClick={() => setMenuOpen(false)}>Shop all watches</a><a href="/#categories" onClick={() => setMenuOpen(false)}>Categories</a><a href="/account/login" onClick={() => setMenuOpen(false)}>{customer ? "Your account" : "Sign in / Register"}</a><a href="/wishlist" onClick={() => setMenuOpen(false)}>Wishlist ({wishlistIds.length})</a>{admin && <a href="/admin" onClick={() => setMenuOpen(false)}>Manage store</a>}<a href="/cart" onClick={() => setMenuOpen(false)}>Shopping bag ({cartCount})</a><a href="/contact" onClick={() => setMenuOpen(false)}>Contact</a></nav></>}
-    <section className={`hero${hero?.image_url ? " has-image" : ""}`} id="top" style={hero?.image_url ? { backgroundImage: `linear-gradient(90deg,rgba(29,25,20,.86),rgba(33,28,22,.42) 70%),url("${hero.image_url.replaceAll('"', "%22")}")` } : undefined}><div className="hero-copy"><p className="eyebrow">{hero?.eyebrow || "A QUIETER KIND OF LUXURY"}</p><h1>{hero?.title || "Time, considered."}</h1><p className="hero-description">{hero?.body || "Discover watches chosen for the moments that matter, and all the ordinary moments in between."}</p><a className="button button-gold" href={hero?.button_url || "#collection"}>{hero?.button_label || "Explore the collection"}<span>→</span></a></div><div className="hero-note"><span>01</span> A considered collection <i /></div></section>
-    <section className="trust-row" aria-label="Store benefits"><div><span className="trust-icon">◇</span><span><strong>Carefully selected</strong><small>Thoughtful style, every time</small></span></div><div><span className="trust-icon">⌂</span><span><strong>Personal service</strong><small>Here to help before and after</small></span></div><div><span className="trust-icon">↗</span><span><strong>Secure ordering</strong><small>Simple, transparent checkout</small></span></div></section>
-    {categories.length > 0 && <section className="section categories-section" id="categories"><div className="section-heading"><p className="eyebrow">SHOP BY CATEGORY</p><h2>Find your everyday favourite</h2></div><div className="category-grid">{categories.map(category => <a className="category-card" href={`/#collection`} key={category.id}><span className="category-image">{category.image_url ? <img src={category.image_url} alt="" loading="lazy" /> : <WatchMark />}</span><strong>{category.name}</strong><small>{category.product_count} {category.product_count === 1 ? "watch" : "watches"}</small></a>)}</div></section>}
-    <section className="section collection-section"><div className="section-heading"><p className="eyebrow">CUSTOMER FAVOURITES</p><h2>Best sellers</h2><p>Ranked by customer orders. Cancelled and rejected orders are excluded.</p></div>{featured.length ? <div className="product-carousel">{featured.length > 4 && <button type="button" className="carousel-arrow previous" aria-label="Previous best sellers" title="Previous four products" disabled={bestSellerPage === 0} onClick={() => setBestSellerPage((page) => Math.max(0, page - 1))}>‹</button>}<div className="product-grid">{featuredProducts.map(productCard)}</div>{featured.length > 4 && <button type="button" className="carousel-arrow next" aria-label="Next best sellers" title="Next four products" disabled={(bestSellerPage + 1) * 4 >= featured.length} onClick={() => setBestSellerPage((page) => Math.min(Math.ceil(featured.length / 4) - 1, page + 1))}>›</button>}</div> : <div className="empty-state"><span className="empty-icon">◈</span><h3>Best sellers will appear here</h3><p>Products move up as customer orders come in.</p></div>}</section>
-    <section className="section collection-section" id="collection"><div className="section-heading collection-heading"><div><p className="eyebrow">THE COLLECTION</p><h2>Watches for every moment</h2><p>Considered design. Everyday comfort. Lasting character.</p></div><div className="collection-controls"><label>Sort by<select title="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="brand">Brand: A to Z</option></select></label>{brands.length > 0 && <label>Brand<select title="Filter by brand" value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)}><option value="">All brands</option>{brands.map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label>}</div></div>{displayProducts.length ? <div className="product-carousel">{displayProducts.length > 4 && <button type="button" className="carousel-arrow previous" aria-label="Previous watches" title="Previous four products" disabled={collectionPage === 0} onClick={() => setCollectionPage((page) => Math.max(0, page - 1))}>‹</button>}<div className="product-grid">{collectionProducts.map(productCard)}</div>{displayProducts.length > 4 && <button type="button" className="carousel-arrow next" aria-label="Next watches" title="Next four products" disabled={(collectionPage + 1) * 4 >= displayProducts.length} onClick={() => setCollectionPage((page) => Math.min(Math.ceil(displayProducts.length / 4) - 1, page + 1))}>›</button>}</div> : <div className="empty-state"><span className="empty-icon">◈</span><h3>{products.length ? "No watches match these filters" : "A new collection is on its way"}</h3><p>{products.length ? "Try another brand or search term." : "Please check back soon."}</p>{(brandFilter || searchTerm) && <button className="text-link" onClick={() => { setBrandFilter(""); setSearchTerm(""); }}>Clear filters</button>}</div>}</section>
-    <section className="story-strip" id="about"><div className="story-mark">◈</div><div><p className="eyebrow">A CONSIDERED COLLECTION</p><h2>{storyTitle}</h2><p>{storyBody}</p></div><a className="button button-outline" href="#collection">Discover our watches <span>→</span></a></section>
-    <footer className="site-footer"><div className="footer-top"><div className="footer-brand"><a className="brand" href="/#top" title="Back to the homepage"><span className="brand-symbol">◈</span><span><StoreName /></span></a><p>A considered collection of watches for every moment.</p></div><nav className="footer-links"><strong>Explore</strong><a href="/#collection" title="Browse watches">Shop watches</a><a href="/#about" title="Our story">Our story</a><a href="/#categories" title="Browse categories">Categories</a></nav><nav className="footer-links"><strong>Help & information</strong><a href="/contact" title="Contact the store">Contact</a><a href="/shipping" title="Shipping and delivery information">Shipping & delivery</a><a href="/privacy" title="Privacy information">Privacy policy</a></nav><div className="footer-news"><strong>Need a hand?</strong><p>Questions about a watch, payment, or delivery? We are happy to help.</p><a className="text-link" href="/contact" title="Contact the store">Contact the store →</a><div className="social-links" aria-label="Social media">{socialLinks.social_tiktok && <a href={socialLinks.social_tiktok} target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="Follow us on TikTok"><SocialIcon network="tiktok" /></a>}{socialLinks.social_facebook && <a href={socialLinks.social_facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Follow us on Facebook"><SocialIcon network="facebook" /></a>}{socialLinks.social_instagram && <a href={socialLinks.social_instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Follow us on Instagram"><SocialIcon network="instagram" /></a>}</div></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} <StoreName /></span><span className="footer-credit"><span>Designed and developed by Shehryar Ahmad</span><a href="tel:03056064849">Phone: 03056064849</a><a href="mailto:shehryarmughal744@gmail.com">Email: shehryarmughal744@gmail.com</a></span></div></footer>
-    {toast && <div className="store-toast" role="status">{toast}</div>}
-    {signupOpen && <div className="signup-backdrop" role="presentation"><section className="signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-title"><button className="signup-close" onClick={dismissSignup} aria-label="Close">×</button><p className="eyebrow">A NOTE FROM THE STORE</p><h2 id="signup-title">Make time for an account</h2><p>Create an account to keep track of your orders and make your next visit easier.</p>{signupError && <div className="account-error" role="alert">{signupError}</div>}<form className="account-form" onSubmit={register}><label className="required-field">Full name<input required maxLength={160} autoComplete="name" value={signupName} onChange={e => setSignupName(e.target.value)} /></label><label className="required-field">Email address<input required type="email" pattern=".+@gmail\.com" title="Use an @gmail.com address" placeholder="you@gmail.com" maxLength={254} autoComplete="email" value={signupEmail} onChange={e => setSignupEmail(e.target.value)} /></label><label className="required-field">Password<span className="password-field"><input required type={showPassword ? "text" : "password"} minLength={8} maxLength={128} autoComplete="new-password" value={signupPassword} onChange={e => setSignupPassword(e.target.value)} /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "◉" : "◎"}</button></span></label><div className="signup-actions"><button className="button button-gold" disabled={signupBusy}>{signupBusy ? "Please wait…" : "Create account"}</button><button type="button" className="signup-skip" onClick={dismissSignup}>Skip for now</button></div></form></section></div>}
-  </main>;
+    load("products").then(setProducts).catch(() => setProducts([]));
+    load("products/best-sellers").then(setBestSellers).catch(() => setBestSellers([]));
+    load("categories").then(setCategories).catch(() => setCategories([]));
+    load("banners").then(setBanners).catch(() => setBanners([]));
+    load("site-settings")
+      .then((settings) => {
+        setSocialLinks({
+          social_tiktok: settings.social_tiktok || "",
+          social_facebook: settings.social_facebook || "",
+          social_instagram: settings.social_instagram || "",
+        });
+        setStoryTitle(settings.story_title || "Made to be worn.\nChosen to be kept.");
+        setStoryBody(
+          settings.story_body ||
+            "Good design earns its place in your everyday. We bring together timepieces with thoughtful details, lasting comfort, and a point of view."
+        );
+      })
+      .catch(() => {});
+
+    load("admin/auth/session").then(setAdmin).catch(() => setAdmin(null));
+    load("auth/customer/session")
+      .then((session) => {
+        setCustomer(session);
+        if (!session) clearWishlist();
+        setWishlistIds(session ? readWishlist() : []);
+      })
+      .catch(() => {
+        setCustomer(null);
+        clearWishlist();
+        setWishlistIds([]);
+      });
+    setCartCount(readCart().reduce((n, item) => n + item.quantity, 0));
+    const sync = () => setCartCount(readCart().reduce((n, item) => n + item.quantity, 0));
+    window.addEventListener("store-cart-updated", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("store-cart-updated", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    const syncWishlist = () => setWishlistIds(customer ? readWishlist() : []);
+    window.addEventListener("store-wishlist-updated", syncWishlist);
+    window.addEventListener("storage", syncWishlist);
+    return () => {
+      window.removeEventListener("store-wishlist-updated", syncWishlist);
+      window.removeEventListener("storage", syncWishlist);
+    };
+  }, [customer]);
+
+  useEffect(() => {
+    if (banners.length < 2) {
+      setActiveBannerIndex(0);
+      return;
+    }
+    const timer = window.setInterval(
+      () => setActiveBannerIndex((current) => (current + 1) % banners.length),
+      3000
+    );
+    return () => window.clearInterval(timer);
+  }, [banners.length]);
+
+  useEffect(() => setBestSellerPage(0), [bestSellers.length]);
+  useEffect(() => setCategoryPage(0), [categories.length]);
+  useEffect(() => setCollectionPage(0), [searchTerm, sortBy, brandFilter, categoryFilter]);
+
+  // Ensure hash links like /#categories or /#about scroll smoothly after async data renders
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash || hash === "top") return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [categories.length, products.length]);
+
+  useEffect(() => {
+    const refreshInventory = () => {
+      load("products").then(setProducts).catch(() => {});
+      load("products/best-sellers").then(setBestSellers).catch(() => {});
+    };
+    const timer = window.setInterval(refreshInventory, 5000);
+    window.addEventListener("focus", refreshInventory);
+    window.addEventListener("visibilitychange", refreshInventory);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshInventory);
+      window.removeEventListener("visibilitychange", refreshInventory);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    if (admin || customer || sessionStorage.getItem("store-signup-dismissed")) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      if (window.scrollY > 380 && !timer) timer = setTimeout(() => setSignupOpen(true), 12000);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (timer) clearTimeout(timer);
+    };
+  }, [admin, customer]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 2600);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const dismissSignup = () => {
+    sessionStorage.setItem("store-signup-dismissed", "1");
+    setSignupOpen(false);
+  };
+
+  async function register(event: FormEvent) {
+    event.preventDefault();
+    setSignupError("");
+    setSignupBusy(true);
+    try {
+      if (!/^[^\s@]+@gmail\.com$/i.test(signupEmail.trim()))
+        throw new Error("Please use a valid @gmail.com address.");
+      const response = await fetch(apiUrl("auth/customer/register"), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: signupName, email: signupEmail.trim(), password: signupPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not create your account.");
+      setCustomer(result.data);
+      dismissSignup();
+      setToast("Your account is ready. Welcome in.");
+    } catch (error) {
+      setSignupError(error instanceof Error ? error.message : "Could not create your account.");
+    } finally {
+      setSignupBusy(false);
+    }
+  }
+
+  function addProduct(product: Product) {
+    if (product.stock_quantity <= 0) {
+      setToast("This watch is currently out of stock.");
+      return;
+    }
+    addToCart(product.id);
+    setCartCount(readCart().reduce((n, item) => n + item.quantity, 0));
+    setToast(`${product.name} added to your bag.`);
+  }
+
+  async function saveWishlist(product: Product) {
+    let signedIn = Boolean(customer);
+    if (!signedIn) {
+      try {
+        const response = await fetch(apiUrl("auth/customer/session"), { credentials: "include" });
+        const result = await response.json();
+        if (result.data) {
+          setCustomer(result.data);
+          signedIn = true;
+        }
+      } catch {}
+    }
+    if (!signedIn) {
+      window.location.assign("/account/login?next=%2Fwishlist");
+      return;
+    }
+    setWishlistIds(toggleWishlist(product.id));
+  }
+
+  const hero = banners[activeBannerIndex] || banners[0];
+  const brands = [
+    ...new Set(products.map((p) => p.brand?.trim()).filter((brand): brand is string => Boolean(brand))),
+  ].sort((a, b) => a.localeCompare(b));
+  const matchingProducts = products.filter(
+    (p) =>
+      (!searchTerm || `${p.name} ${p.brand || ""} ${p.category_name || ""}`.toLowerCase().includes(searchTerm)) &&
+      (!brandFilter || p.brand === brandFilter) &&
+      (!categoryFilter || p.category_slug === categoryFilter)
+  );
+  const displayProducts = [...matchingProducts]
+    .sort((a, b) =>
+      sortBy === "price-low"
+        ? Number(a.price) - Number(b.price)
+        : sortBy === "price-high"
+          ? Number(b.price) - Number(a.price)
+          : sortBy === "brand"
+            ? (a.brand || "").localeCompare(b.brand || "") || a.name.localeCompare(b.name)
+            : sortBy === "brand-desc"
+              ? (b.brand || "").localeCompare(a.brand || "") || b.name.localeCompare(a.name)
+              : 0
+    )
+    .slice(0, 48);
+  const featured = bestSellers;
+  const chunk = <T,>(items: T[], size: number): T[][] => {
+    const pages: T[][] = [];
+    for (let i = 0; i < items.length; i += size) pages.push(items.slice(i, i + size));
+    return pages;
+  };
+  const categoryPages = chunk(categories, 5);
+  const featuredPages = chunk(featured, 4);
+  const collectionPages = chunk(displayProducts, 4);
+
+  const productCard = (product: Product) => (
+    <article className="product-card" key={product.id}>
+      <a className="product-link" href={`/product?slug=${encodeURIComponent(product.slug)}`}>
+        <div className="product-visual">
+          {product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" /> : <WatchMark />}
+          <span className={product.stock_quantity > 0 ? "stock-in" : "stock-out"}>
+            {product.stock_quantity > 0 ? "In stock" : "Out of stock"}
+          </span>
+        </div>
+        <div className="product-meta">
+          <span>{product.category_name || "Watches"}</span>
+          {product.stock_quantity > 0 && product.stock_quantity <= 5 && <em>Low stock</em>}
+        </div>
+        <h3>{product.name}</h3>
+        <div className="price-line">
+          <strong>{money(product.price)}</strong>
+          {product.compare_at_price && Number(product.compare_at_price) > Number(product.price) && (
+            <del>{money(product.compare_at_price)}</del>
+          )}
+        </div>
+      </a>
+      <button
+        className={`product-wishlist${wishlistIds.includes(product.id) ? " selected" : ""}`}
+        aria-label={wishlistIds.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+        title={wishlistIds.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+        onClick={() => saveWishlist(product)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z" />
+        </svg>
+      </button>
+      <button
+        className="add-button"
+        disabled={product.stock_quantity <= 0}
+        onClick={() => addProduct(product)}
+      >
+        {product.stock_quantity > 0 ? "ADD TO BAG" : "SOLD OUT"}
+        <span>＋</span>
+      </button>
+    </article>
+  );
+
+  return (
+    <main id="top">
+      <StorefrontHeader
+        activeNav="home"
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        onSearchSubmit={() => document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" })}
+        wishlistCountOverride={wishlistIds.length}
+        cartCountOverride={cartCount}
+      />
+
+      <section
+        className={`hero${hero?.image_url ? " has-image" : ""}`}
+        style={
+          hero?.image_url
+            ? {
+                backgroundImage: `linear-gradient(90deg,rgba(29,25,20,.86),rgba(33,28,22,.42) 70%),url("${hero.image_url.replaceAll('"', "%22")}")`,
+              }
+            : undefined
+        }
+      >
+        <div className="hero-copy">
+          <p className="eyebrow">{hero?.eyebrow || "A QUIETER KIND OF LUXURY"}</p>
+          <h1>{hero?.title || "Time, considered."}</h1>
+          <p className="hero-description">
+            {hero?.body ||
+              "Discover watches chosen for the moments that matter, and all the ordinary moments in between."}
+          </p>
+          <a className="button button-gold" href={hero?.button_url || "#collection"}>
+            {hero?.button_label || "Explore the collection"}
+            <span>→</span>
+          </a>
+        </div>
+        <div className="hero-note">
+          <span>{String(activeBannerIndex + 1).padStart(2, "0")}</span> A considered collection <i />
+        </div>
+      </section>
+
+      <section className="trust-row" aria-label="Store benefits">
+        <div>
+          <span className="trust-icon">◇</span>
+          <span>
+            <strong>Carefully selected</strong>
+            <small>Thoughtful style, every time</small>
+          </span>
+        </div>
+        <div>
+          <span className="trust-icon">⌂</span>
+          <span>
+            <strong>Personal service</strong>
+            <small>Here to help before and after</small>
+          </span>
+        </div>
+        <div>
+          <span className="trust-icon">↗</span>
+          <span>
+            <strong>Secure ordering</strong>
+            <small>Simple, transparent checkout</small>
+          </span>
+        </div>
+      </section>
+
+      {categories.length > 0 && (
+        <section className="section categories-section" id="categories">
+          <div className="section-heading">
+            <p className="eyebrow">SHOP BY CATEGORY</p>
+            <h2>Find your everyday favourite</h2>
+          </div>
+          <div className="category-carousel">
+            {categories.length > 5 && (
+              <button
+                type="button"
+                className="carousel-arrow previous"
+                aria-label="Previous categories"
+                title="Previous five categories"
+                disabled={categoryPage === 0}
+                onClick={() => setCategoryPage((page) => Math.max(0, page - 1))}
+              >
+                ‹
+              </button>
+            )}
+            <div className="carousel-viewport">
+              <div className="carousel-track" style={{ transform: `translateX(-${categoryPage * 100}%)` }}>
+                {categoryPages.map((pageItems, pageIdx) => (
+                  <div key={`cat-page-${pageIdx}`} className="carousel-slide-page category-grid category-grid-five">
+                    {pageItems.map((category) => (
+                      <button
+                        type="button"
+                        className={`category-card${categoryFilter === category.slug ? " chosen" : ""}`}
+                        key={category.id}
+                        onClick={() => {
+                          setCategoryFilter((prev) => (prev === category.slug ? "" : category.slug));
+                          document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" });
+                        }}
+                      >
+                        <span className="category-image">
+                          {category.image_url ? <img src={category.image_url} alt="" loading="lazy" /> : <WatchMark />}
+                        </span>
+                        <strong>{category.name}</strong>
+                        <small>
+                          {category.product_count} {category.product_count === 1 ? "watch" : "watches"}
+                        </small>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {categories.length > 5 && (
+              <button
+                type="button"
+                className="carousel-arrow next"
+                aria-label="Next categories"
+                title="Next five categories"
+                disabled={categoryPage + 1 >= categoryPages.length}
+                onClick={() => setCategoryPage((page) => Math.min(categoryPages.length - 1, page + 1))}
+              >
+                ›
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="section collection-section">
+        <div className="section-heading">
+          <p className="eyebrow">CUSTOMER FAVOURITES</p>
+          <h2>Best sellers</h2>
+          <p>Ranked by customer orders. Cancelled and rejected orders are excluded.</p>
+        </div>
+        {featured.length ? (
+          <div className="product-carousel">
+            {featured.length > 4 && (
+              <button
+                type="button"
+                className="carousel-arrow previous"
+                aria-label="Previous best sellers"
+                title="Previous four products"
+                disabled={bestSellerPage === 0}
+                onClick={() => setBestSellerPage((page) => Math.max(0, page - 1))}
+              >
+                ‹
+              </button>
+            )}
+            <div className="carousel-viewport">
+              <div className="carousel-track" style={{ transform: `translateX(-${bestSellerPage * 100}%)` }}>
+                {featuredPages.map((pageItems, pageIdx) => (
+                  <div key={`bs-page-${pageIdx}`} className="carousel-slide-page product-grid">
+                    {pageItems.map(productCard)}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {featured.length > 4 && (
+              <button
+                type="button"
+                className="carousel-arrow next"
+                aria-label="Next best sellers"
+                title="Next four products"
+                disabled={bestSellerPage + 1 >= featuredPages.length}
+                onClick={() => setBestSellerPage((page) => Math.min(featuredPages.length - 1, page + 1))}
+              >
+                ›
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <span className="empty-icon">◈</span>
+            <h3>Best sellers will appear here</h3>
+            <p>Products move up as customer orders come in.</p>
+          </div>
+        )}
+      </section>
+
+      <section className="section collection-section" id="collection">
+        <div className="section-heading collection-heading">
+          <div>
+            <p className="eyebrow">THE COLLECTION</p>
+            <h2>Watches for every moment</h2>
+            <p>Considered design. Everyday comfort. Lasting character.</p>
+          </div>
+          <div className="collection-controls">
+            {categories.length > 0 && (
+              <label>
+                Category
+                <select
+                  title="Filter by category"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.slug}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Sort by
+              <select title="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="featured">Featured</option>
+                <option value="price-low">Price: low to high</option>
+                <option value="price-high">Price: high to low</option>
+                <option value="brand">Brand: A to Z</option>
+                <option value="brand-desc">Brand: Z to A</option>
+              </select>
+            </label>
+            {brands.length > 0 && (
+              <label>
+                Brand
+                <select title="Filter by brand" value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)}>
+                  <option value="">All brands</option>
+                  {brands.map((brand) => (
+                    <option key={brand} value={brand}>
+                      {brand}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        </div>
+
+        {displayProducts.length ? (
+          <div className="product-carousel">
+            {displayProducts.length > 4 && (
+              <button
+                type="button"
+                className="carousel-arrow previous"
+                aria-label="Previous watches"
+                title="Previous four products"
+                disabled={collectionPage === 0}
+                onClick={() => setCollectionPage((page) => Math.max(0, page - 1))}
+              >
+                ‹
+              </button>
+            )}
+            <div className="carousel-viewport">
+              <div className="carousel-track" style={{ transform: `translateX(-${collectionPage * 100}%)` }}>
+                {collectionPages.map((pageItems, pageIdx) => (
+                  <div key={`col-page-${pageIdx}`} className="carousel-slide-page product-grid">
+                    {pageItems.map(productCard)}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {displayProducts.length > 4 && (
+              <button
+                type="button"
+                className="carousel-arrow next"
+                aria-label="Next watches"
+                title="Next four products"
+                disabled={collectionPage + 1 >= collectionPages.length}
+                onClick={() => setCollectionPage((page) => Math.min(collectionPages.length - 1, page + 1))}
+              >
+                ›
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <span className="empty-icon">◈</span>
+            <h3>{products.length ? "No watches match these filters" : "A new collection is on its way"}</h3>
+            <p>{products.length ? "Try another brand, category, or search term." : "Please check back soon."}</p>
+            {(brandFilter || searchTerm || categoryFilter) && (
+              <button
+                className="text-link"
+                onClick={() => {
+                  setBrandFilter("");
+                  setSearchTerm("");
+                  setCategoryFilter("");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="story-strip" id="about">
+        <div className="story-mark">◈</div>
+        <div>
+          <p className="eyebrow">A CONSIDERED COLLECTION</p>
+          <h2>{storyTitle}</h2>
+          <p>{storyBody}</p>
+        </div>
+        <a className="button button-outline" href="#collection">
+          Discover our watches <span>→</span>
+        </a>
+      </section>
+
+      <StorefrontFooter socialLinks={socialLinks} />
+
+      {toast && (
+        <div className="store-toast" role="status">
+          {toast}
+        </div>
+      )}
+
+      {signupOpen && (
+        <div className="signup-backdrop" role="presentation">
+          <section className="signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-title">
+            <button className="signup-close" onClick={dismissSignup} aria-label="Close">
+              ×
+            </button>
+            <p className="eyebrow">A NOTE FROM THE STORE</p>
+            <h2 id="signup-title">Make time for an account</h2>
+            <p>Create an account to keep track of your orders and make your next visit easier.</p>
+            {signupError && (
+              <div className="account-error" role="alert">
+                {signupError}
+              </div>
+            )}
+            <form className="account-form" onSubmit={register}>
+              <label className="required-field">
+                Full name
+                <input
+                  required
+                  maxLength={160}
+                  autoComplete="name"
+                  value={signupName}
+                  onChange={(e) => setSignupName(e.target.value)}
+                />
+              </label>
+              <label className="required-field">
+                Email address
+                <input
+                  required
+                  type="email"
+                  pattern=".+@gmail\.com"
+                  title="Use an @gmail.com address"
+                  placeholder="you@gmail.com"
+                  maxLength={254}
+                  autoComplete="email"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                />
+              </label>
+              <label className="required-field">
+                Password
+                <span className="password-field">
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? "◉" : "◎"}
+                  </button>
+                </span>
+              </label>
+              <div className="signup-actions">
+                <button className="button button-gold" disabled={signupBusy}>
+                  {signupBusy ? "Please wait…" : "Create account"}
+                </button>
+                <button type="button" className="signup-skip" onClick={dismissSignup}>
+                  Skip for now
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
+  );
 }
